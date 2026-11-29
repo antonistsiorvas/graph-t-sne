@@ -20,6 +20,9 @@ The assignment is README.md. I must explain every line in an oral exam.
   [t*n/p, (t+1)*n/p) in its own arg_t struct; thread functions are
   void *f(void *vp); per-thread partial sums for Z in arg[t].partial, added
   after pthread_join. Use only the course's Pthreads functions.
+  Loops of uneven cost (rows of P, attraction, cells of a level, walk, direct
+  sum) use run_dynamic: same threads, each takes chunks of 256 from a shared
+  counter with __atomic_fetch_add, like OpenMP's schedule(dynamic, 256).
 - data.c/data.h are the course starter reader, unchanged.
 
 ## Checks

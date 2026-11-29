@@ -21,7 +21,7 @@ VERSIONS=${VERSIONS:-"seq omp cilk pth"}   # e.g. VERSIONS=omp to rerun one
 # sequential parts (the mirror table: 11 ms passive, 19-66 ms spinning, on
 # com-Amazon with 12 threads; results/omp_wait_policy.txt).
 export OMP_WAIT_POLICY=passive
-OUT=results/timings.txt
+OUT=${OUT:-results/timings.txt}           # e.g. OUT=results/other.txt
 [ $# -gt 0 ] || { echo "usage: bash scripts/bench.sh data/<graph> ..."; exit 1; }
 
 echo "# $(date -Iseconds) R=$R PS=\"$PS\" VERSIONS=\"$VERSIONS\" OMP_WAIT_POLICY=passive graphs: $*" >> "$OUT"

@@ -1,8 +1,9 @@
-/* block_nnz.c -- how evenly the Pthreads static blocks split the attraction.
- * Thread t gets rows [t*n/p, (t+1)*n/p) (pth.c, run); the cost of a row of the
- * sparse product is proportional to its degree, so the work of a thread is the
- * number of nonzeros in its block. Prints, for each p, the heaviest and the
- * lightest block against the mean nnz / p. An exact count, no timing.
+/* block_nnz.c -- why the rows are scheduled in chunks, not in p blocks.
+ * If thread t got the rows [t*n/p, (t+1)*n/p), its work in the attraction
+ * would be the number of nonzeros in that block (the cost of a row of the
+ * sparse product is proportional to its degree). Prints, for each p, the
+ * heaviest and the lightest block against the mean nnz / p. An exact count,
+ * no timing.
  *
  *   ./block_nnz data/<graph>                                               */
 #include <stdio.h>
@@ -31,7 +32,7 @@ int main(int argc, char **argv) {
     }
     double mean = (double)nnz / p;
     printf("  p=%2d  heaviest block %.2fx the mean, lightest %.2fx"
-           "  (static blocks: time >= heaviest; ideal 1.00x)\n",
+           "  (p equal blocks of rows: time >= heaviest; ideal 1.00x)\n",
            p, bmax / mean, bmin / mean);
   }
   return 0;

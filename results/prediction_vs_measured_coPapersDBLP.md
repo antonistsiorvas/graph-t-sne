@@ -6,50 +6,50 @@ Prediction: `results/prediction_coPapersDBLP.md` (committed before the run). Mea
 
 | phase | predicted | measured | error |
 |---|---|---|---|
-| P (incl. mirror) | 913 | 834 | -9% |
-|   of which mirror | 253 | 200 | -21% |
-| attraction | 171 | 70 | -59% |
-| tree build | 12 | 10 | -17% |
-| centers of mass | 3.3 | 2.6 | -22% |
-| walk | 4,192 | 3,540 | -16% |
-| gradient | 6.5 | 5.8 | -11% |
-| total | 5,298 | 4,462 | -16% |
+| P (incl. mirror) | 913 | 600 | -34% |
+|   of which mirror | 253 | 157 | -38% |
+| attraction | 171 | 77 | -55% |
+| tree build | 12 | 18 | +48% |
+| centers of mass | 3.3 | 2.8 | -15% |
+| walk | 4,192 | 3,236 | -23% |
+| gradient | 6.5 | 4.6 | -29% |
+| total | 5,298 | 3,939 | -26% |
 
 ## omp, p = 12
 
 | phase | predicted | measured | error |
 |---|---|---|---|
-| P (incl. mirror) | 499 | 282 | -44% |
-|   of which mirror | 195 | 126 | -35% |
-| attraction | 88 | 22 | -75% |
-| tree build | 20 | 9.0 | -55% |
-| centers of mass | 11 | 5.8 | -45% |
-| walk | 706 | 658 | -7% |
-| gradient | 2.6 | 3.0 | +16% |
-| total | 1,327 | 980 | -26% |
+| P (incl. mirror) | 499 | 272 | -46% |
+|   of which mirror | 195 | 123 | -37% |
+| attraction | 88 | 23 | -74% |
+| tree build | 20 | 8.3 | -59% |
+| centers of mass | 11 | 5.3 | -50% |
+| walk | 706 | 705 | -0% |
+| gradient | 2.6 | 2.7 | +7% |
+| total | 1,327 | 1,015 | -23% |
 
 ## cilk, p = 12
 
 | phase | predicted | measured | error |
 |---|---|---|---|
-| P (incl. mirror) | 525 | 273 | -48% |
-|   of which mirror | 237 | 119 | -50% |
-| attraction | 83 | 23 | -72% |
-| tree build | 15 | 8.2 | -45% |
-| centers of mass | 1.4 | 1.5 | +9% |
-| walk | 748 | 668 | -11% |
-| gradient | 1.3 | 3.8 | +197% |
-| total | 1,374 | 977 | -29% |
+| P (incl. mirror) | 525 | 235 | -55% |
+|   of which mirror | 237 | 106 | -55% |
+| attraction | 83 | 22 | -73% |
+| tree build | 15 | 7.1 | -52% |
+| centers of mass | 1.4 | 2.1 | +49% |
+| walk | 748 | 626 | -16% |
+| gradient | 1.3 | 3.5 | +169% |
+| total | 1,374 | 895 | -35% |
 
 ## pth, p = 12
 
 | phase | predicted | measured | error |
 |---|---|---|---|
-| P (incl. mirror) | 525 | 299 | -43% |
-|   of which mirror | 195 | 120 | -39% |
-| attraction | 120 | 27 | -78% |
-| tree build | 23 | 9.0 | -60% |
-| centers of mass | 12 | 7.5 | -40% |
-| walk | 730 | 749 | +3% |
-| gradient | 2.7 | 3.3 | +19% |
-| total | 1,414 | 1,094 | -23% |
+| P (incl. mirror) | 525 | 295 | -44% |
+|   of which mirror | 195 | 134 | -31% |
+| attraction | 120 | 23 | -81% |
+| tree build | 23 | 9.3 | -59% |
+| centers of mass | 12 | 6.8 | -46% |
+| walk | 730 | 603 | -17% |
+| gradient | 2.7 | 3.0 | +9% |
+| total | 1,414 | 941 | -33% |
