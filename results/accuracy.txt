@@ -1,0 +1,23 @@
+# 2026-11-29T19:01:38+02:00 ./seq on every graph; errors against <graph>-ref.mat
+seq, k49_norm_10NN, p = 1, L = 6
+  P      0.2012 s (mirror 0.0033 s) | max|beta - ref| = 1.22e-04 | sum P = 0.999999999999982
+  attr   0.0012 s | Fattr err = 1.24e-05
+  build  0.0005 s | mass 0.0001 s | walk 0.1286 s | Frep err = 8.86e-03 | Z err = 5.08e-03
+  grad   0.0003 s
+  direct 2.1013 s | Frep err = 1.18e-04 | Z err = 8.68e-05 | Barnes-Hut is 16.3x faster
+TIME version=seq graph=k49_norm_10NN n=38547 nnz=618158 p=1 L=6 P=0.201221 mirror=0.003316 attr=0.001248 build=0.000517 mass=0.000062 walk=0.128584 grad=0.000337 direct=2.101318
+  saved results/k49_norm_10NN-seq.mat
+seq, com-Amazon, p = 1, L = 8
+  P      0.0717 s (mirror 0.0172 s) | max|beta - ref| = 0.00e+00 | sum P = 0.999999999999344
+  attr   0.0106 s | Fattr err = 7.89e-16
+  build  0.0065 s | mass 0.0015 s | walk 2.6153 s | Frep err = 8.13e-03 | Z err = 4.85e-03
+  grad   0.0032 s
+TIME version=seq graph=com-Amazon n=334863 nnz=1851744 p=1 L=8 P=0.071730 mirror=0.017215 attr=0.010602 build=0.006462 mass=0.001468 walk=2.615335 grad=0.003195 direct=0.000000
+  saved results/com-Amazon-seq.mat
+seq, coPapersDBLP, p = 1, L = 8
+  P      0.9000 s (mirror 0.2756 s) | max|beta - ref| = 0.00e+00 | sum P = 0.999999999997999
+  attr   0.1038 s | Fattr err = 3.92e-15
+  build  0.0146 s | mass 0.0025 s | walk 3.9639 s | Frep err = 5.58e-03 | Z err = 3.63e-03
+  grad   0.0069 s
+TIME version=seq graph=coPapersDBLP n=540486 nnz=30491458 p=1 L=8 P=0.899987 mirror=0.275553 attr=0.103805 build=0.014646 mass=0.002488 walk=3.963926 grad=0.006928 direct=0.000000
+  saved results/coPapersDBLP-seq.mat

@@ -111,7 +111,8 @@ noisy: over the 5 runs, the walk varies typically by 1.16× (max/min), but $P$, 
 and the attraction typically by 1.5× and up to 2.5×, so I interpret only differences
 larger than that in the short phases.
 
-**Accuracy** against `<graph>-ref.mat` ($F$: $\max|x - x_{\mathrm{ref}}|/\max|x_{\mathrm{ref}}|$):
+**Accuracy** against `<graph>-ref.mat` ($F$: $\max|x - x_{\mathrm{ref}}|/\max|x_{\mathrm{ref}}|$;
+`scripts/accuracy.sh`, `results/accuracy.txt`):
 
 | graph | $\max\lvert\beta - \beta_{\mathrm{ref}}\rvert$ | $F^{\mathrm{attr}}$ | $F^{\mathrm{rep}}$ | $Z$ |
 |---|---|---|---|---|
