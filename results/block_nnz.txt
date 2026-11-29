@@ -1,0 +1,15 @@
+data/k49_norm_10NN n=38547 nnz=618158 max degree=551
+  p= 2  heaviest block 1.00x the mean, lightest 1.00x  (static blocks: time >= heaviest; ideal 1.00x)
+  p= 4  heaviest block 1.00x the mean, lightest 1.00x  (static blocks: time >= heaviest; ideal 1.00x)
+  p= 8  heaviest block 1.01x the mean, lightest 0.99x  (static blocks: time >= heaviest; ideal 1.00x)
+  p=12  heaviest block 1.01x the mean, lightest 0.98x  (static blocks: time >= heaviest; ideal 1.00x)
+data/com-Amazon n=334863 nnz=1851744 max degree=549
+  p= 2  heaviest block 1.00x the mean, lightest 1.00x  (static blocks: time >= heaviest; ideal 1.00x)
+  p= 4  heaviest block 1.02x the mean, lightest 0.98x  (static blocks: time >= heaviest; ideal 1.00x)
+  p= 8  heaviest block 1.05x the mean, lightest 0.98x  (static blocks: time >= heaviest; ideal 1.00x)
+  p=12  heaviest block 1.09x the mean, lightest 0.98x  (static blocks: time >= heaviest; ideal 1.00x)
+data/coPapersDBLP n=540486 nnz=30491458 max degree=3299
+  p= 2  heaviest block 1.56x the mean, lightest 0.44x  (static blocks: time >= heaviest; ideal 1.00x)
+  p= 4  heaviest block 1.92x the mean, lightest 0.22x  (static blocks: time >= heaviest; ideal 1.00x)
+  p= 8  heaviest block 2.12x the mean, lightest 0.13x  (static blocks: time >= heaviest; ideal 1.00x)
+  p=12  heaviest block 2.22x the mean, lightest 0.10x  (static blocks: time >= heaviest; ideal 1.00x)

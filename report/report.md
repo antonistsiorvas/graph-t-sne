@@ -1,7 +1,7 @@
 ---
 title: "Seeing a Graph: the t-SNE Gradient with Barnes–Hut, in Parallel"
 subtitle: "Parallel & Distributed Computer Systems 2026 — Homework 1"
-author: "[TODO name, AEM] — code and data: [TODO github.com/… repository link]"
+author: "Antonios Tsiorvas, AEM 11379 — code and data: <https://github.com/antonistsiorvas/graph-t-sne>"
 ---
 
 # 1. What is computed
@@ -165,7 +165,14 @@ the 5 runs, so this speedup is uncertain by up to a third.
 *Attraction* reaches 0.9–2.5× on k49 but 2.2–3.4× on com-Amazon and 2.6–3.2× on
 coPapersDBLP: a few flops per nonzero against an indirect read of $y_j$ and the streaming
 of `row`, `P`, so it is memory-bound; on k49 (1.6 ms) it is too short to amortize starting
-the threads, while the larger graphs give each thread enough work.
+the threads, while the larger graphs give each thread enough work. The cost of a row is
+its degree, 1 to 3,299 on coPapersDBLP, and its high-degree nodes are numbered close
+together: Pthreads' static blocks of rows give the heaviest of 12 threads 2.2× the mean
+number of nonzeros (k49 1.01×, com-Amazon 1.09×; an exact count, `src/block_nnz.c`,
+`results/block_nnz.txt`), which alone caps its attraction at 12/2.2 = 5.4×. Memory caps
+every version near 3× first, so Pthreads loses less than that: 2.6× against 3.0–3.2× with
+dynamic chunks of 256 rows; its $P$, whose rows also cost their degree on this unweighted
+graph, is slower for the same reason (299 vs 273–282 ms).
 *Build and centers of mass* gain little or get slower (build 0.2–0.3× on k49, 0.7–0.9× on
 com-Amazon, 1.1–1.2× on coPapersDBLP; centers of mass 0.02–0.4× with OpenMP and Pthreads):
 they take 1–10 ms, the bounding box and prefix sum are sequential, and the counting sort

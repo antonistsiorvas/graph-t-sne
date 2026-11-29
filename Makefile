@@ -40,9 +40,12 @@ count_bisection: src/count_bisection.c src/tsne.c src/data.c src/tsne.h
 mirror_compare: src/mirror_compare.c src/tsne.c src/data.c src/tsne.h
 	$(CC) $(CFLAGS) -o $@ src/mirror_compare.c src/tsne.c src/data.c $(MATIO) -lm
 
+block_nnz: src/block_nnz.c src/data.c src/tsne.h
+	$(CC) $(CFLAGS) -o $@ src/block_nnz.c src/data.c $(MATIO) -lm
+
 embed: src/embed.c src/tsne.c src/data.c src/tsne.h
 	$(CC) $(CFLAGS) -fopenmp -o $@ src/embed.c src/tsne.c src/data.c $(MATIO) -lm
 
 clean:
-	rm -f seq omp cilk pth count_terms crossover agree count_bisection mirror_compare embed
+	rm -f seq omp cilk pth count_terms crossover agree count_bisection mirror_compare embed block_nnz
 .PHONY: all clean
