@@ -7,7 +7,7 @@ Figures:
   time_<graph>    time per phase against threads p, one panel per phase
   speedup         speedup T_seq / T(p) of the whole gradient and of the walk
   depth           walk time against the quadtree depth L (sequential)
-  scaling_n       sequential time per phase against n, across the graphs
+  scaling_n       sequential time per phase across the graphs, against n and nnz
 """
 import csv
 import os
@@ -170,27 +170,28 @@ def fig_depth(path="results/depth_sweep_seq.txt"):
 
 
 def fig_scaling_n(rows):
-    """Sequential time per phase vs n across the graphs (log-log)."""
+    """Sequential time per phase across the graphs, against n (left) and nnz (right)."""
     graphs = sorted({g for (g, v, p) in rows}, key=lambda g: rows[(g, "seq", 1)]["n"])
     if len(graphs) < 2:
         return
-    n = [rows[(g, "seq", 1)]["n"] for g in graphs]
-    fig, ax = plt.subplots(figsize=(3.4, 2.4))
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.4), sharey=True)
     markers = ["o", "s", "^", "D", "v"]
     colors = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"]
-    for (key, title), c, m in zip(PHASES, colors, markers):
-        ax.plot(n, [rows[(g, "seq", 1)][key] for g in graphs],
-                color=c, marker=m, label=title)
-    ax.set_xscale("log")
-    time_axis(ax)
-    ax.yaxis.set_major_locator(ticker.LogLocator(base=10))
-    ax.set_xticks(n)
-    ax.set_xticklabels([f"{g}\nn = {int(x):,}" for g, x in zip(graphs, n)], fontsize=6,
-                       rotation=30, ha="right")
-    ax.minorticks_off()
-    ax.set_xlabel("graph, n")
-    ax.set_ylabel("sequential time")
-    ax.legend(frameon=False, fontsize=6)
+    for ax, x_key in zip(axes, ["n", "nnz"]):
+        x = [rows[(g, "seq", 1)][x_key] for g in graphs]
+        for (key, title), c, m in zip(PHASES, colors, markers):
+            ax.plot(x, [rows[(g, "seq", 1)][key] for g in graphs],
+                    color=c, marker=m, label=title)
+        ax.set_xscale("log")
+        time_axis(ax)
+        ax.yaxis.set_major_locator(ticker.LogLocator(base=10))
+        ax.set_xticks(x)
+        ax.set_xticklabels([f"{g}\n{x_key} = {int(v):,}" for g, v in zip(graphs, x)],
+                           fontsize=6, rotation=30, ha="right")
+        ax.minorticks_off()
+        ax.set_xlabel(f"graph, {x_key}")
+    axes[0].set_ylabel("sequential time")
+    axes[0].legend(frameon=False, fontsize=6)
     save(fig, "scaling_n")
 
 

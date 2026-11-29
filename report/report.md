@@ -106,7 +106,8 @@ only shared writes are the counter and the counting sort, both atomic; there is 
 ($\le 1.2\cdot10^{-14}$ relative in every output; `src/agree.c`, `results/agreement.txt`):
 the atomic scatter changes the order of points inside a leaf, Pthreads adds $Z$ in
 per-thread partial sums whose points change from run to run, and gcc and clang combine
-floating-point operations differently.
+floating-point operations differently. $\beta$, $F^{\mathrm{attr}}$, $F^{\mathrm{rep}}$
+and $Z$ of every graph and version are saved in `results/<graph>-<version>.mat`.
 
 # 4. Results
 
@@ -185,12 +186,14 @@ and joins $p$ threads in every `run` (9 calls for the 9 levels of the centers of
 level of at most 256 cells is a single chunk, done by one thread) and passive OpenMP wakes
 its threads for every loop, 5.8–5.9 ms at 12 threads on com-Amazon, while `cilk_for` runs
 a short loop on the worker that starts it unless others steal (1.2 ms, a 1.3× speedup).
-*Across graphs* (`figs/scaling_n.png`): the walk grows about linearly in $n$ (terms per
+*Across graphs* (Figure 4): the walk grows about linearly in $n$ (terms per
 point 566, 584, 698), but its time per term is 6.7 ns on k49, 12.4 ns on com-Amazon and
 8.6 ns on coPapersDBLP, so cache size alone does not explain it (Section 5). The phases
 proportional to nnz grow with nnz, not $n$: from com-Amazon to coPapersDBLP, nnz grows
 16.5×, $P$ 12×, attraction 8.8×, while $n$ grows 1.6×. $P$ is faster on com-Amazon than on
 k49 despite 3× the nonzeros: no bisection.
+
+![Sequential time per phase across the graphs, against $n$ (left) and the number of stored nonzeros nnz (right).](figs/scaling_n.png)
 
 **Barnes–Hut against the direct sum** (k49, parallel `rep_direct_point`): the direct
 $O(n^2)$ repulsion takes 2,111 ms sequentially and 411–415 ms at 12 threads (5.1×, it
