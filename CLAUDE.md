@@ -1,13 +1,13 @@
 # PDS Homework 1: graph t-SNE gradient with Barnes–Hut
 
-The assignment is README.md. I must explain every line in an oral exam.
+The assignment is assignment/README.md. I must explain every line in an oral exam.
 
 ## Rules
 - Keep the code as simple as possible. Prefer clear loops over clever tricks.
   No optimizations unless a measurement shows they matter.
 - Explain every change you make, and why it is the simple choice.
 - Do not run data/coPapersDBLP: I must predict its timings first.
-- Use the variable names from README.md: beta, P, Fattr, Frep, Z, theta, u.
+- Use the variable names from assignment/README.md: beta, P, Fattr, Frep, Z, theta, u.
 
 ## Design
 - src/tsne.c: all the math, one function per row or point (cond_row, attr_row,
