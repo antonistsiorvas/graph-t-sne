@@ -112,8 +112,7 @@ and $Z$ of every graph and version are saved in `results/<graph>-<version>.mat`.
 # 4. Results
 
 **Machine.** Intel Core i5-1235U: 2 performance cores (hyper-threaded, up to 4.4 GHz) +
-8 efficiency cores (up to 3.3 GHz), 12 hardware threads; L2 1.25 MB per performance core,
-L3 12 MB; 7.6 GB RAM visible to WSL2 (Ubuntu 24.04; `lscpu` misreports the CPU as 6 × 2).
+8 efficiency cores (up to 3.3 GHz), 12 hardware threads; L3 12 MB; 7.6 GB RAM visible to WSL2 (Ubuntu 24.04; `lscpu` misreports the CPU as 6 × 2).
 gcc 13.3 (`-O3 -march=native`, `-fopenmp` / `-pthread`), OpenCilk 3.0 clang 19.1.7
 (`-O3 -march=native -fopencilk`). Every time is the median of 5 runs, all versions and
 graphs measured in one session (`scripts/bench.sh`, `results/timings.txt`). The laptop is
@@ -256,14 +255,15 @@ is 3.9–4.4×, below com-Amazon's 4.9–5.2×, as the larger sequential mirror 
 (−20% measured, against −26%) and 1,255 ms for OpenMP at 12 threads (−19%, against −23%);
 the walk at 12 threads lands within 2–16% in every version (Pthreads −13%). The two
 predictions differ by 7%, about what the noise moves the model's inputs, and the
-conclusions above hold: the walk is predictable, the attraction is overestimated most
-(−62% to −76%).
+conclusions above hold: the walk is predictable, and at 12 threads the attraction is
+overestimated most of the five phases (−62% to −76%).
 
 # 6. One bug: OpenMP got slower with more threads
 
 *Noticed.* In the first benchmark, OpenMP's $P$ phase on com-Amazon took 40 ms on 1
 thread but **95 ms on 12**, while OpenCilk and Pthreads stayed near 30 ms
-(`results/timings_omp_active.txt`). Slower with more threads, in one version only.
+(OpenMP: `results/timings_omp_active.txt`; OpenCilk and the earlier Pthreads version:
+`results/timings_previous.txt`). Slower with more threads, in one version only.
 *Found.* $P$ has three parts; the per-part times showed the parallel loops were fine and
 the extra time was in `build_mirror` — the one part that runs on a **single thread** in
 every version: 31 ms with 12 OpenMP threads against 12–14 ms in OpenCilk and Pthreads. Nothing in the mirror
