@@ -8,6 +8,9 @@
  * computes a sum writes it only to its own arg[t].partial; run() joins the
  * threads and only then adds the partials. No locks: no thread writes where
  * another one writes (except the counting sort, which uses __atomic_fetch_add).
+ * The loops that omp.c schedules dynamic (rows of P, attraction, centers of
+ * mass, walk, direct sum) use run_dynamic instead: chunks of 256 from a
+ * shared counter.
  * The thread functions read the data from the globals below.               */
 #include <pthread.h>
 #include <stdlib.h>
@@ -40,6 +43,31 @@ static double run(int64_t n, void *(*func)(void *)) {
   return sum;
 }
 
+/* ---- run_dynamic: p threads share a counter of chunks ------------------
+ * For loops whose iterations cost different amounts (rows of different
+ * degree, points in dense or sparse regions): a thread does not get one
+ * block, it takes the next CHUNK iterations from the shared counter next_i,
+ * does them, and comes back, until the counter passes n. This is what
+ * OpenMP's schedule(dynamic, 256) does. start and end are not used. */
+
+#define CHUNK 256                        /* same chunk as omp.c              */
+static int64_t n_dyn;                    /* number of iterations             */
+static int64_t next_i;                   /* first iteration nobody took yet  */
+
+/* Take the next chunk [*s, *e); return 0 when nothing is left. */
+static int next_chunk(int64_t *s, int64_t *e) {
+  *s = __atomic_fetch_add(&next_i, CHUNK, __ATOMIC_RELAXED);
+  if (*s >= n_dyn) return 0;
+  *e = *s + CHUNK < n_dyn ? *s + CHUNK : n_dyn;
+  return 1;
+}
+
+static double run_dynamic(int64_t n, void *(*func)(void *)) {
+  n_dyn  = n;                            /* set before the threads start,  */
+  next_i = 0;                            /* so every thread sees them      */
+  return run(n, func);                   /* same threads, same partials    */
+}
+
 /* ---- data the thread functions use ----------------------------------- */
 
 static run_t        r;
@@ -51,12 +79,13 @@ static double      *Fnorm;               /* Frep or Fdir, for normalize  */
 
 /* ---- thread functions: the loops of seq.c over [start, end) ----------- */
 
-static void *P_rows(void *vp) {
-  arg_t *w = (arg_t *)vp;
-  for (int64_t i = w->start; i < w->end; i++) {
-    int64_t s = r.W.colptr[i], d = r.W.colptr[i + 1] - s;
-    r.beta[i] = cond_row(r.W.val + s, d, r.S.u, r.Pc + s);
-  }
+static void *P_rows(void *vp) {                 /* dynamic */
+  int64_t a, b;
+  while (next_chunk(&a, &b))
+    for (int64_t i = a; i < b; i++) {
+      int64_t s = r.W.colptr[i], d = r.W.colptr[i + 1] - s;
+      r.beta[i] = cond_row(r.W.val + s, d, r.S.u, r.Pc + s);
+    }
   return NULL;
 }
 static void *P_symmetrize(void *vp) {
@@ -65,9 +94,10 @@ static void *P_symmetrize(void *vp) {
     r.P[k] = (r.Pc[k] + r.Pc[r.mirror[k]]) / (2.0 * r.n);
   return NULL;
 }
-static void *attr_rows(void *vp) {
-  arg_t *w = (arg_t *)vp;
-  for (int64_t i = w->start; i < w->end; i++) attr_row(&r.W, r.P, Y, i, r.Fattr);
+static void *attr_rows(void *vp) {              /* dynamic */
+  int64_t a, b;
+  while (next_chunk(&a, &b))
+    for (int64_t i = a; i < b; i++) attr_row(&r.W, r.P, Y, i, r.Fattr);
   return NULL;
 }
 static void *leaf_count(void *vp) {
@@ -91,16 +121,19 @@ static void *scatter(void *vp) {
   }
   return NULL;
 }
-static void *mass_cells(void *vp) {
-  arg_t *w = (arg_t *)vp;
-  for (int64_t c = w->start; c < w->end; c++) cell_mass(&T, Y, level, c);
+static void *mass_cells(void *vp) {             /* dynamic */
+  int64_t a, b;
+  while (next_chunk(&a, &b))
+    for (int64_t c = a; c < b; c++) cell_mass(&T, Y, level, c);
   return NULL;
 }
-static void *walk_points(void *vp) {
+static void *walk_points(void *vp) {            /* dynamic */
   arg_t *w = (arg_t *)vp;
   double s = 0.0;                        /* local variable = private      */
-  for (int64_t i = w->start; i < w->end; i++)
-    s += rep_point(&T, Y, i, r.S.theta, r.Frep);
+  int64_t a, b;
+  while (next_chunk(&a, &b))             /* sum over all MY chunks        */
+    for (int64_t i = a; i < b; i++)
+      s += rep_point(&T, Y, i, r.S.theta, r.Frep);
   w->partial = s;                        /* write ONLY to my own struct   */
   return NULL;
 }
@@ -114,11 +147,13 @@ static void *gradient(void *vp) {
   for (int64_t k = w->start; k < w->end; k++) r.grad[k] = 4 * (r.Fattr[k] - r.Frep[k]);
   return NULL;
 }
-static void *direct_points(void *vp) {
+static void *direct_points(void *vp) {          /* dynamic */
   arg_t *w = (arg_t *)vp;
   double s = 0.0;
-  for (int64_t i = w->start; i < w->end; i++)
-    s += rep_direct_point(Y, r.n, i, r.Fdir);
+  int64_t a, b;
+  while (next_chunk(&a, &b))
+    for (int64_t i = a; i < b; i++)
+      s += rep_direct_point(Y, r.n, i, r.Fdir);
   w->partial = s;
   return NULL;
 }
@@ -137,7 +172,7 @@ int main(int argc, char **argv) {
 
   /* step 1: P */
   t0 = now();
-  run(n, P_rows);
+  run_dynamic(n, P_rows);
   t1 = now();
   build_mirror(&r.W, r.mirror);                           /* sequential */
   t.mirror = now() - t1;
@@ -146,7 +181,7 @@ int main(int argc, char **argv) {
 
   /* step 2: attraction */
   t0 = now();
-  run(n, attr_rows);
+  run_dynamic(n, attr_rows);
   t.attr = now() - t0;
 
   /* step 3a: build the quadtree */
@@ -163,12 +198,12 @@ int main(int argc, char **argv) {
   t0 = now();
   int64_t cells = leaves;                                 /* 4^l cells at level l */
   for (level = r.L; level >= 0; level--, cells /= 4)
-    run(cells, mass_cells);
+    run_dynamic(cells, mass_cells);
   t.mass = now() - t0;
 
   /* step 3c: the walk, Z = sum of the threads' partials, normalization */
   t0 = now();
-  r.Z = run(n, walk_points);
+  r.Z = run_dynamic(n, walk_points);
   Zsum = r.Z; Fnorm = r.Frep;
   run(2 * n, normalize);
   t.walk = now() - t0;
@@ -182,7 +217,7 @@ int main(int argc, char **argv) {
   /* direct O(n^2) repulsion */
   if (r.direct) {
     t0 = now();
-    r.Zdir = run(n, direct_points);
+    r.Zdir = run_dynamic(n, direct_points);
     Zsum = r.Zdir; Fnorm = r.Fdir;
     run(2 * n, normalize);
     t.direct = now() - t0;
