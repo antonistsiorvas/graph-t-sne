@@ -75,23 +75,29 @@ split the same loops (`src/omp.c`, `src/cilk.c`, `src/pth.c`).
 
 | loop | OpenMP | OpenCilk | Pthreads | why |
 |---|---|---|---|---|
-| rows of $P$, attraction, walk, direct sum | `dynamic, 256` | `cilk_for` | chunks of 256 from an atomic counter | costs differ per row (degree, bisection steps) and per point (dense regions: up to 1,579 terms vs 584 on average) |
-| symmetrize, normalize, gradient, copies | `static` | `cilk_for` | chunks of 4,096 | equal, tiny iterations |
+| rows of $P$, attraction, walk, direct sum | `dynamic, 256` | `cilk_for` | one block per thread | costs differ per row (degree, bisection steps) and per point (dense regions: up to 1,579 terms vs 584 on average) |
+| symmetrize, normalize, gradient, copies | `static` | `cilk_for` | one block per thread | equal, tiny iterations |
 | leaf of each point + count | `atomic` | `__atomic_fetch_add` | `__atomic_fetch_add` | two points may hit the same leaf counter |
 | scatter into `perm` | `atomic capture` | `__atomic_fetch_add` | `__atomic_fetch_add` | each point takes the next free slot of its leaf |
 | centers of mass | per level, levels in order | same | same | a level needs its children |
-| mirror, prefix sum, bounding box, $\sum z_i$ | sequential | sequential | sequential | loop-carried (`next[]`), $4^L$ cells, < 1 ms |
+| mirror, prefix sum, bounding box | sequential | sequential | sequential | loop-carried (`next[]`), $4^L$ cells, < 1 ms |
+| $Z = \sum_i z_i$ | sequential sum of $z_i$ | sequential sum of $z_i$ | one partial sum per thread | no shared accumulator |
 
-$Z$ is summed from an array of $z_i$ in one sequential loop, the same order in every
-version, so no thread shares an accumulator. In Pthreads, `parallel_for(n, chunk, body)`
-creates $p$ threads that take chunks `[lo, lo+chunk)` from a shared atomic counter until
-it passes $n$, then joins them. `cilk_for` splits ranges recursively and balances by work
-stealing. OpenMP runs with `OMP_WAIT_POLICY=passive` (Section 6).
+In OpenMP and OpenCilk, $Z$ is summed from an array of $z_i$ in one sequential loop, in
+the same order as the sequential version. Pthreads follows the pattern of the course
+examples (`dp2.c` [4]): `run(n, func)` gives thread $t$ the block $[tn/p, (t+1)n/p)$ in its
+own `arg_t` struct and starts it on `func`, a `void *func(void *)`; a thread that sums
+(the walk, the direct sum) adds into a local variable and writes it once to its own
+`arg[t].partial`, which `run` adds after `pthread_join`. No thread writes where another
+writes, so there is no lock; only the counting sort needs `__atomic_fetch_add`. Static
+blocks cannot even out uneven costs, which shows in the walk (Section 4). `cilk_for`
+splits ranges recursively and balances by work stealing. OpenMP runs with
+`OMP_WAIT_POLICY=passive` (Section 6).
 
 **Agreement.** All four versions agree to round-off on all three graphs
-($\le 2.6\cdot10^{-15}$ relative in every output; `src/agree.c`, `results/agreement.txt`):
-the atomic scatter changes the order of points inside a leaf, and gcc and
-clang combine floating-point operations differently.
+($\le 1.3\cdot10^{-14}$ relative in every output; `src/agree.c`, `results/agreement.txt`):
+the atomic scatter changes the order of points inside a leaf, Pthreads adds $Z$ in $p$
+blocks, and gcc and clang combine floating-point operations differently.
 
 # 4. Results
 
@@ -99,8 +105,11 @@ clang combine floating-point operations differently.
 8 efficiency cores (up to 3.3 GHz), 12 hardware threads; L2 1.25 MB per performance core,
 L3 12 MB; 7.6 GB RAM visible to WSL2 (Ubuntu 24.04; `lscpu` misreports the CPU as 6 × 2).
 gcc 13.3 (`-O3 -march=native`, `-fopenmp` / `-pthread`), OpenCilk 3.0 clang 19.1.7
-(`-O3 -march=native -fopencilk`). Every time is the median of 5 runs
-(`scripts/bench.sh`, `results/timings.txt`).
+(`-O3 -march=native -fopencilk`). Every time is the median of 5 runs, all versions and
+graphs measured in one session (`scripts/bench.sh`, `results/timings.txt`). The laptop is
+noisy: over the 5 runs, the walk varies typically by 1.16× (max/min), but $P$, the mirror
+and the attraction typically by 1.5× and up to 2.5×, so I interpret only differences
+larger than that in the short phases.
 
 **Accuracy** against `<graph>-ref.mat` ($F$: $\max|x - x_{\mathrm{ref}}|/\max|x_{\mathrm{ref}}|$):
 
@@ -117,55 +126,64 @@ $\beta$ and $F^{\mathrm{attr}}$ agree to the bisection tolerance (weighted) or t
 
 | graph | version | $P$ (mirror) | attraction | build | mass | walk | total |
 |---|---|---|---|---|---|---|---|
-| k49 | seq | 242 (3.0) | 1.5 | 0.5 | 0.07 | 142 | 386 |
-| | OpenMP 12 | 70 (2.8) | 1.0 | 2.0 | 3.8 | 39 | 116 (**3.3×**) |
-| | OpenCilk 12 | 74 (2.7) | 0.5 | 1.3 | 0.09 | 42 | 118 (**3.3×**) |
-| | Pthreads 12 | 76 (2.7) | 2.0 | 2.6 | 3.7 | 44 | 129 (**3.0×**) |
-| com-Amazon | seq | 55 (15.4) | 10.4 | 7.6 | 2.0 | 2,597 | 2,677 |
-| | OpenMP 12 | 30 (11.9) | 5.4 | 12.4 | 6.6 | 437 | 494 (**5.4×**) |
-| | OpenCilk 12 | 32 (14.4) | 5.1 | 9.2 | 0.9 | 464 | 511 (**5.2×**) |
-| | Pthreads 12 | 32 (11.9) | 7.3 | 14.1 | 7.7 | 453 | 515 (**5.2×**) |
-| coPapersDBLP | seq | 574 (151) | 80.6 | 10.3 | 2.6 | 3,275 | 3,952 |
-| | OpenMP 12 | 261 (114) | 26.1 | 9.5 | 6.6 | 662 | 968 (**4.1×**) |
-| | OpenCilk 12 | 242 (115) | 25.0 | 9.6 | 2.0 | 657 | 938 (**4.2×**) |
-| | Pthreads 12 | 278 (105) | 23.6 | 9.4 | 6.3 | 637 | 957 (**4.1×**) |
+| k49 | seq | 217 (2.8) | 1.6 | 0.5 | 0.07 | 139 | 358 |
+| | OpenMP 12 | 69 (2.8) | 1.4 | 2.5 | 4.3 | 44 | 121 (**3.0×**) |
+| | OpenCilk 12 | 81 (2.8) | 0.6 | 1.7 | 0.14 | 39 | 123 (**2.9×**) |
+| | Pthreads 12 | 90 (2.9) | 1.8 | 2.8 | 3.6 | 48 | 146 (**2.5×**) |
+| com-Amazon | seq | 57 (13.5) | 13.4 | 8.1 | 2.0 | 2,762 | 2,845 |
+| | OpenMP 12 | 28 (11.1) | 3.9 | 8.9 | 5.6 | 444 | 492 (**5.8×**) |
+| | OpenCilk 12 | 39 (14.4) | 6.1 | 12.4 | 1.5 | 468 | 528 (**5.4×**) |
+| | Pthreads 12 | 37 (15.7) | 6.2 | 9.1 | 6.2 | 488 | 548 (**5.2×**) |
+| coPapersDBLP | seq | 834 (200) | 70.0 | 10.2 | 2.6 | 3,540 | 4,462 |
+| | OpenMP 12 | 282 (126) | 22.0 | 9.0 | 5.8 | 658 | 980 (**4.6×**) |
+| | OpenCilk 12 | 273 (119) | 23.3 | 8.2 | 1.5 | 668 | 977 (**4.6×**) |
+| | Pthreads 12 | 299 (120) | 26.6 | 9.0 | 7.5 | 749 | 1,094 (**4.1×**) |
 
 ![Time per phase against threads $p$, com-Amazon. Dashed: sequential. (k49 and coPapersDBLP: `figs/time_k49_norm_10NN.png`, `figs/time_coPapersDBLP.png`.)](figs/time_com-Amazon.png)
 
 ![Speedup of the whole gradient over the sequential version.](figs/speedup.png){width=80%}
 
 **What limits each phase.**
-*Walk* (97% of the sequential time on com-Amazon, 83% on coPapersDBLP) scales best: 5.9×
-on com-Amazon, 4.9–5.1× on coPapersDBLP, 3.7× on k49. Points are
+*Walk* (97% of the sequential time on com-Amazon, 79% on coPapersDBLP) scales best:
+5.7–6.2× on com-Amazon, 4.7–5.4× on coPapersDBLP, 2.9–3.6× on k49. Points are
 independent and read-only on the tree, so the limits are the hardware and the balance:
 only 2 of the 10 cores are performance cores, threads 3–12 run on efficiency cores at
 about 3/4 of the clock and share caches, and per point costs differ (584 terms on average,
-up to 1,579). The jump from 1 to 2 threads is superlinear on com-Amazon (2.5×), which I
-attribute to the single thread not always running on a performance core (not verified).
-*$P$* reaches 3.2–3.5× on k49, where bisection dominates, but only 1.7–1.8× on com-Amazon
-and 2.1–2.4× on coPapersDBLP, where rows are uniform and the sequential mirror stays: 12 of
-the 30 ms that remain on com-Amazon, 105–115 of 242–278 ms (44%) on coPapersDBLP (Amdahl).
-*Attraction* reaches 0.7–2.8× on k49 and com-Amazon but 3.1–3.4× on coPapersDBLP: a few
-flops per nonzero against an indirect read of $y_j$ and the streaming of `row`, `P`, so it is
-memory-bound; on k49 (1.5 ms) it is too short to amortize starting the threads, while the
-long rows of coPapersDBLP (median degree 34) give each thread enough work. *Build and centers of mass* mostly get slower (build 0.2–0.8×; centers of mass 0.03–0.3× with OpenMP and Pthreads): they take
-1–10 ms, the bounding box and prefix sum are sequential, and the counting sort pays one
-atomic per point. Starting threads costs as much as the work: Pthreads creates and joins
-$p$ threads in every `parallel_for` (9 calls for the 9 levels of the centers of mass) and
-passive OpenMP wakes its threads for every loop, both 6–8 ms at 12 threads on com-Amazon,
+up to 1,579). The balance shows in Pthreads, whose static blocks cannot even out these
+costs: at 12 threads its walk is 12–14% slower than the dynamically scheduled OpenMP and
+OpenCilk walks on coPapersDBLP (749 vs 658–668 ms), 4–10% on com-Amazon and 9–23% on k49,
+and its whole gradient reaches 4.1× instead of 4.6× on coPapersDBLP. The jump from 1 to 2
+threads is superlinear on com-Amazon (2.5× with OpenMP and OpenCilk, 2.2× with
+Pthreads), which I attribute to the single thread not always running on a performance
+core (not verified).
+*$P$* reaches 2.4–3.2× on k49, where bisection dominates, but only 1.5–2.0× on com-Amazon,
+where rows are uniform and the sequential mirror stays: 11–16 of the 28–39 ms that remain
+(Amdahl). On coPapersDBLP it reaches 2.8–3.1×, with the mirror 119–126 of 273–299 ms
+(40–45%); but its sequential median (834 ms) is the noisiest number here, 567–983 ms over
+the 5 runs, so this speedup is uncertain by up to a third.
+*Attraction* reaches 0.9–2.5× on k49 but 2.2–3.4× on com-Amazon and 2.6–3.2× on
+coPapersDBLP: a few flops per nonzero against an indirect read of $y_j$ and the streaming
+of `row`, `P`, so it is memory-bound; on k49 (1.6 ms) it is too short to amortize starting
+the threads, while the larger graphs give each thread enough work.
+*Build and centers of mass* gain little or get slower (build 0.2–0.3× on k49, 0.7–0.9× on
+com-Amazon, 1.1–1.2× on coPapersDBLP; centers of mass 0.02–0.4× with OpenMP and Pthreads):
+they take 1–10 ms, the bounding box and prefix sum are sequential, and the counting sort
+pays one atomic per point. Starting threads costs as much as the work: Pthreads creates
+and joins $p$ threads in every `run` (9 calls for the 9 levels of the centers of mass) and
+passive OpenMP wakes its threads for every loop, 5.6–6.2 ms at 12 threads on com-Amazon,
 while `cilk_for` runs a short loop on the worker that starts it unless others steal
-(0.9 ms, a 2.4× speedup).
+(1.5 ms, a 1.3× speedup).
 *Across graphs* (`figs/scaling_n.png`): the walk grows about linearly in $n$ (terms per
-point 566, 584, 698), but its time per term is 6.5 ns on k49, 13.3 ns on com-Amazon and
-8.7 ns on coPapersDBLP, so cache size alone does not explain it (Section 5). The phases
+point 566, 584, 698), but its time per term is 6.4 ns on k49, 14.1 ns on com-Amazon and
+9.4 ns on coPapersDBLP, so cache size alone does not explain it (Section 5). The phases
 proportional to nnz grow with nnz, not $n$: from com-Amazon to coPapersDBLP, nnz grows
-16.5×, $P$ 10×, attraction 7.7×, while $n$ grows 1.6×. $P$ is faster on com-Amazon than on
+16.5×, $P$ 15×, attraction 5.2×, while $n$ grows 1.6×. $P$ is faster on com-Amazon than on
 k49 despite 3× the nonzeros: no bisection.
 
 **Barnes–Hut against the direct sum** (k49, parallel `rep_direct_point`): the direct
-$O(n^2)$ repulsion takes 2,271 ms sequentially and 406–410 ms at 12 threads (5.5×, it
+$O(n^2)$ repulsion takes 2,367 ms sequentially and 412–460 ms at 12 threads (5.2–5.7×, it
 scales better than the walk: regular, compute-bound). Barnes–Hut (build + mass + walk) is
-**15.9× faster** sequentially and **8–9× faster** at 12 threads, while its error is
+**17× faster** sequentially and **8.5–10× faster** at 12 threads, while its error is
 $8.9\cdot10^{-3}$ instead of $1.2\cdot10^{-4}$ (the reference itself is Barnes–Hut at
 $\theta = 0.1$). **Below what $n$ is the direct sum faster?** Timing both on the first
 $m$ points of k49 (`src/crossover.c`, median of 7; `results/crossover_p1.txt`,
@@ -190,28 +208,41 @@ of $P$.
 
 | phase (ms) | predicted seq | measured seq | error | predicted OpenMP 12 | measured OpenMP 12 | error |
 |---|---|---|---|---|---|---|
-| $P$ (mirror) | 913 (253) | 574 (151) | −37% | 499 (195) | 261 (114) | −48% |
-| attraction | 171 | 81 | −53% | 88 | 26 | −71% |
-| build / mass | 12 / 3.3 | 10 / 2.6 | −16% / −21% | 20 / 11 | 9.5 / 6.6 | −52% / −38% |
-| walk | 4,192 | 3,275 | −22% | 706 | 662 | −6% |
-| total | 5,298 | 3,952 | −25% | 1,327 | 968 | −27% |
+| $P$ (mirror) | 913 (253) | 834 (200) | −9% | 499 (195) | 282 (126) | −44% |
+| attraction | 171 | 70 | −59% | 88 | 22 | −75% |
+| build / mass | 12 / 3.3 | 10 / 2.6 | −17% / −22% | 20 / 11 | 9.0 / 5.8 | −55% / −45% |
+| walk | 4,192 | 3,540 | −16% | 706 | 658 | −7% |
+| total | 5,298 | 4,462 | −16% | 1,327 | 980 | −26% |
 
 (All versions: `results/prediction_vs_measured_coPapersDBLP.md`.) The structure was right:
-the walk still dominates (83%), $P$ rises from 2% to 15% of the sequential time (predicted
-17%), and at 12 threads the mirror is 44% of $P$ (predicted 40%), which caps $P$ at 2.2×.
-Every phase except the tiny gradient (+3 ms) was overestimated, for two different reasons.
-*$P$ and attraction cost less per nonzero* than on com-Amazon: 18.8 vs 29.9 ns and
-2.6 vs 5.6 ns. This was the first risk noted before the run: with median degree 34
-instead of 4, the per-row work (loop setup, the min/max pass, loading $y_i$) is shared by
-8× more entries; the model scaled per nonzero what is partly per row.
+the walk still dominates (79%), $P$ rises from 2% to 19% of the sequential time (predicted
+17%), and at 12 threads the mirror is 40–45% of $P$ (predicted 40%), which keeps $P$ near
+3×. Sequentially every phase was overestimated, by 9–22% except the attraction (−59%); in
+parallel $P$, attraction, build and mass were overestimated by 44–75%, but they vary up to 2× between
+runs (Section 4), so only the attraction and the walk say something about the model.
+*The attraction costs less per nonzero* than on com-Amazon: 2.3 vs 7.2 ns (medians; the
+fastest runs give 2.1 vs 7.0). This was the first risk noted before the run: with median
+degree 34 instead of 4, the per-row work (loop setup, loading $y_i$) is shared by 8× more
+entries; the model scaled per nonzero what is partly per row. For $P$ the same effect may
+exist but these runs cannot show it: 27 vs 31 ns per nonzero by the medians, 19 vs 20 ns by
+the fastest runs.
 *The walk does more work but takes less time*: 698 terms per point instead of the assumed
-584 (+20%; the assumption was wrong), but 8.7 ns per term instead of 13.3 (−35%). Near-leaf
+584 (+20%; the assumption was wrong), but 9.4 ns per term instead of 14.1 (−34%). Near-leaf
 terms, which need no division or square root, are 46% of the terms instead of 36%, and
 consecutive node numbers may be close in the plane, reusing the cells in cache; I did not
 verify which dominates.
-*In parallel*, the walk lands at −6% only by compensation: a faster sequential walk with a
-smaller speedup (4.9× vs 5.9× on com-Amazon). So the speedup of the whole gradient is
-4.1–4.2×, below com-Amazon's 5.2–5.4×, as the larger sequential mirror predicted.
+*In parallel*, the walk lands at −7% only by compensation: a faster sequential walk with a
+smaller speedup (5.4× vs 6.2× on com-Amazon, OpenMP). So the speedup of the whole gradient
+is 4.1–4.6×, below com-Amazon's 5.2–5.8×, as the larger sequential mirror predicted.
+*Recomputed.* The prediction above used com-Amazon's medians from an earlier session and
+the earlier Pthreads version. The same model on this session's com-Amazon medians
+(`python3 scripts/predict.py rerun`; `results/prediction_coPapersDBLP_rerun.md`,
+`results/prediction_vs_measured_coPapersDBLP_rerun.md`) gives 5,639 ms sequentially
+(−21% measured, against −16%) and 1,268 ms for OpenMP at 12 threads (−23%, against −26%);
+the walk at 12 threads lands within 5–12% in every version, now also for Pthreads (−5%),
+whose prediction and measurement are both static blocks. The two predictions differ by
+6%, about what the noise moves the model's inputs, and the conclusions above hold: the
+walk is predictable, the attraction is overestimated most (−68%).
 
 # 6. One bug: OpenMP got slower with more threads
 
@@ -227,7 +258,8 @@ fast; the 11 spinning threads compete with the one thread doing the mirror, incl
 hyper-threaded sibling. Test: 12 threads, 3 runs each — mirror 19–66 ms with spinning
 threads, 11–13 ms with `OMP_WAIT_POLICY=passive` (`results/omp_wait_policy.txt`).
 *Fixed.* The benchmark sets `OMP_WAIT_POLICY=passive`: $P$ drops from 95 to 30 ms
-(com-Amazon) and from 105 to 70 ms (k49). *But* it is a trade-off, not a free fix: woken
+(com-Amazon) and from 105 to 70 ms (k49; both from the first benchmark,
+`results/timings_omp_active.txt` against `results/timings_previous.txt`). *But* it is a trade-off, not a free fix: woken
 threads start each loop later, so the tiny loops pay — the centers of mass go from 0.9 to
 6.6 ms and the attraction from 3.1 to 5.4 ms on com-Amazon; the walk is unchanged
 (454 vs 437 ms). Spinning favors many short parallel loops; sleeping favors sequential
@@ -249,7 +281,10 @@ entirely) and ran the measurements. What it got
 wrong that I caught: it told me to run `coPapersDBLP` before I had made the prediction;
 it described the direct $O(n^2)$ sum as part of the sequential version, while the
 assignment asks for it in parallel; and it found the mirror table with a binary search per
-entry until I asked for something simpler. Its first OpenCilk code also contained a
+entry until I asked for something simpler. Its first Pthreads version did not follow the
+course's pattern (a shared work counter with C11 atomics and the loop passed through
+globals, instead of one block and one `arg_t` struct per thread and thread functions
+`void *f(void *)`), and I had it rewritten that way. Its first OpenCilk code also contained a
 `cilk_for` that silently ran sequentially, found from the compiler's warning. Every number
 in this report comes from a file in `results/`, generated by the code in `src/` and
 `scripts/`.
@@ -259,3 +294,4 @@ in this report comes from a file in `results/`, generated by the code in `src/` 
 [1] L. van der Maaten. Accelerating t-SNE using tree-based algorithms. *JMLR* 15:3221–3245, 2014.
 [2] J. Barnes, P. Hut. A hierarchical $O(N \log N)$ force-calculation algorithm. *Nature* 324:446–449, 1986.
 [3] M. Wattenberg, F. Viégas, I. Johnson. How to use t-SNE effectively. *Distill*, 2016.
+[4] N. Pitsianis, X. Sun, B. Zhang. Programming multicores with Pthreads and OpenMP. Course slides and examples (`pthreads.tgz`), Parallel & Distributed Computer Systems.

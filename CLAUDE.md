@@ -16,8 +16,10 @@ The assignment is README.md. I must explain every line in an oral exam.
 - Quadtree: fixed depth L, levels stored as plain arrays, points counting-sorted
   into leaves, centers of mass summed from 4 children. Walk = short recursion.
   Cell criterion uses the cell DIAGONAL; skip the point itself at leaves.
-- Pthreads: one parallel_for helper with a shared atomic counter; per-thread
-  partial sums for Z.
+- Pthreads: the course pattern (dp2.c): run(n, func) gives thread t the block
+  [t*n/p, (t+1)*n/p) in its own arg_t struct; thread functions are
+  void *f(void *vp); per-thread partial sums for Z in arg[t].partial, added
+  after pthread_join. Use only the course's Pthreads functions.
 - data.c/data.h are the course starter reader, unchanged.
 
 ## Checks
