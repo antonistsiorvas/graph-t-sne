@@ -62,6 +62,34 @@ Each run prints the time of each phase and the errors against
 `data/<graph>-ref.mat`. It saves $\beta$, $F^{\mathrm{attr}}$,
 $F^{\mathrm{rep}}$, $Z$ and the gradient to `results/<graph>-<version>.mat`.
 
+## Where the report's numbers come from
+
+All timings come from one benchmark session ([scripts/bench.sh](scripts/bench.sh)):
+4 versions, $p = 1, 2, 4, 8, 12$, 3 graphs, 5 runs each.
+
+- [results/timings.txt](results/timings.txt): the raw runs, one `TIME` line per
+  run, with the time of every phase in seconds.
+- [results/timings_median.csv](results/timings_median.csv): the median, min and
+  max over the 5 runs for each graph, version and $p$. It is made from
+  `timings.txt` by [scripts/summarize.py](scripts/summarize.py). The timing table
+  and most figures read from this file.
+
+| in the report | data | made by |
+|---|---|---|
+| Accuracy table ($\beta$, $F^{\mathrm{attr}}$, $F^{\mathrm{rep}}$, $Z$ errors) | [results/accuracy.txt](results/accuracy.txt) | [scripts/accuracy.sh](scripts/accuracy.sh) |
+| Time per phase table (sequential and 12 threads) | [results/timings_median.csv](results/timings_median.csv) | [scripts/summarize.py](scripts/summarize.py) |
+| Prediction vs measured table (`coPapersDBLP`) | [results/prediction_coPapersDBLP.csv](results/prediction_coPapersDBLP.csv), [results/prediction_vs_measured_coPapersDBLP.md](results/prediction_vs_measured_coPapersDBLP.md) | [scripts/predict.py](scripts/predict.py), [scripts/compare.py](scripts/compare.py) |
+| Figure 1: walk time against $L$ | [results/depth_sweep_seq.txt](results/depth_sweep_seq.txt) | [scripts/depth_sweep.sh](scripts/depth_sweep.sh), [scripts/plot.py](scripts/plot.py) |
+| Figures 2–4: time per phase, speedup, scaling across graphs | [results/timings_median.csv](results/timings_median.csv) | [scripts/plot.py](scripts/plot.py) |
+| Barnes–Hut vs direct sum | `direct` column of `timings_median.csv`; [results/crossover_p1.txt](results/crossover_p1.txt), [results/crossover_p12.txt](results/crossover_p12.txt) | `./seq ... direct`, [src/crossover.c](src/crossover.c) |
+| Agreement of the four versions | [results/agreement.txt](results/agreement.txt) | [src/agree.c](src/agree.c) |
+| Embedding figure | [results/embed_k49_norm_10NN.txt](results/embed_k49_norm_10NN.txt) | [src/embed.c](src/embed.c), [scripts/plot_embedding.py](scripts/plot_embedding.py) |
+
+Older or side runs that the report compares against:
+- [results/timings_previous.txt](results/timings_previous.txt): the earlier benchmark.
+- [results/timings_omp_active.txt](results/timings_omp_active.txt) and
+  [results/omp_wait_policy.txt](results/omp_wait_policy.txt): OpenMP with spinning threads.
+
 ## Repository layout
 
 ### `assignment/`
