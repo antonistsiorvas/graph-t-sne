@@ -89,6 +89,9 @@ Older or side runs that the report compares against:
 - [results/timings_previous.txt](results/timings_previous.txt): the earlier benchmark.
 - [results/timings_omp_active.txt](results/timings_omp_active.txt) and
   [results/omp_wait_policy.txt](results/omp_wait_policy.txt): OpenMP with spinning threads.
+- [results/timings_pth_static.txt](results/timings_pth_static.txt): the full
+  benchmark from before `run_dynamic` (commit `b93afbd`). Its `pth` lines use
+  static blocks for all loops.
 
 ## Repository layout
 
